@@ -1,0 +1,26 @@
+{
+    "selected_model": "Random Forest",
+    "test_roc_auc": 0.8328,
+    "features": [
+        "Pregnancies",
+        "Glucose",
+        "BloodPressure",
+        "Insulin",
+        "BMI",
+        "Age"
+    ],
+    "comparison": [
+        {
+            "model": "Logistic Regression",
+            "accuracy": 0.7013,
+            "roc_auc": 0.8028
+        },
+        {
+            "model": "Random Forest",
+            "accuracy": 0.7468,
+            "roc_auc": 0.8328
+        }
+    ],
+    "dataset_records": 768,
+    "note": "Educational model trained on a small, population-specific dataset. Not clinically validated."
+}
