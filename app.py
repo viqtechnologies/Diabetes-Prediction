@@ -4,9 +4,9 @@ import pandas as pd
 import joblib
 from pathlib import Path
 
-# --------------------------------------------------
+# ==================================================
 # PAGE CONFIGURATION
-# --------------------------------------------------
+# ==================================================
 
 st.set_page_config(
     page_title="Diabetes Risk Assessment",
@@ -14,59 +14,45 @@ st.set_page_config(
     layout="wide"
 )
 
-# --------------------------------------------------
+# ==================================================
 # CUSTOM CSS
-# --------------------------------------------------
+# ==================================================
 
 st.markdown("""
 <style>
-    .main-title {
-        font-size: 38px;
-        font-weight: 700;
-        text-align: center;
-        margin-bottom: 5px;
-    }
+.main-title {
+    font-size: 36px;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 5px;
+}
 
-    .sub-title {
-        text-align: center;
-        color: #888888;
-        font-size: 16px;
-        margin-bottom: 25px;
-    }
+.sub-title {
+    text-align: center;
+    color: #888888;
+    font-size: 16px;
+    margin-bottom: 25px;
+}
 
-    .info-text {
-        color: #777777;
-        font-size: 13px;
-        margin-top: -10px;
-        margin-bottom: 12px;
-    }
+div.stButton > button {
+    width: 100%;
+    background-color: #C93446;
+    color: white;
+    border-radius: 8px;
+    height: 48px;
+    font-weight: 600;
+}
 
-    .result-box {
-        padding: 20px;
-        border-radius: 10px;
-        text-align: center;
-        margin-top: 20px;
-    }
-
-    div.stButton > button {
-        width: 100%;
-        background-color: #C93446;
-        color: white;
-        border-radius: 8px;
-        height: 48px;
-        font-weight: 600;
-    }
-
-    div.stButton > button:hover {
-        background-color: #A92335;
-        color: white;
-    }
+div.stButton > button:hover {
+    background-color: #A92335;
+    color: white;
+}
 </style>
 """, unsafe_allow_html=True)
 
-# --------------------------------------------------
+# ==================================================
 # MODEL PATHS
-# --------------------------------------------------
+# ==================================================
 
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_DIR = BASE_DIR / "models"
@@ -83,9 +69,9 @@ EXPECTED_FEATURES = [
     "Age"
 ]
 
-# --------------------------------------------------
-# LOAD TRAINED MODEL
-# --------------------------------------------------
+# ==================================================
+# LOAD MODEL
+# ==================================================
 
 @st.cache_resource
 def load_model():
@@ -93,16 +79,18 @@ def load_model():
     if not MODEL_PATH.exists():
         return None, None
 
-    model = joblib.load(MODEL_PATH)
+    loaded_model = joblib.load(MODEL_PATH)
 
     if FEATURE_PATH.exists():
-        features = joblib.load(FEATURE_PATH)
-    elif hasattr(model, "feature_names_in_"):
-        features = list(model.feature_names_in_)
-    else:
-        features = EXPECTED_FEATURES
+        loaded_features = joblib.load(FEATURE_PATH)
 
-    return model, list(features)
+    elif hasattr(loaded_model, "feature_names_in_"):
+        loaded_features = list(loaded_model.feature_names_in_)
+
+    else:
+        loaded_features = EXPECTED_FEATURES
+
+    return loaded_model, list(loaded_features)
 
 
 try:
@@ -111,11 +99,11 @@ try:
 except Exception as e:
     model = None
     feature_names = None
-    st.error(f"Error loading trained model: {e}")
+    st.error(f"Model loading error: {e}")
 
-# --------------------------------------------------
+# ==================================================
 # HEADER
-# --------------------------------------------------
+# ==================================================
 
 st.markdown(
     '<div class="main-title">🩺 Diabetes Risk Assessment</div>',
@@ -130,51 +118,53 @@ st.markdown(
 )
 
 st.info(
-    "This application is designed for educational screening purposes. "
-    "It cannot diagnose or rule out diabetes."
+    "This application is designed for educational screening "
+    "purposes. It cannot diagnose or rule out diabetes."
 )
 
-# --------------------------------------------------
-# MODEL AVAILABILITY
-# --------------------------------------------------
+# ==================================================
+# MODEL CHECK
+# ==================================================
 
 if model is None:
 
     st.error(
-        "Trained model not found. Please ensure that "
-        "models/diabetes_model.joblib is available."
+        "Trained model not found. Please check the models folder."
     )
 
     st.code("python train_model.py")
-
     st.stop()
 
 
-# Validate model feature compatibility
 if set(feature_names) != set(EXPECTED_FEATURES):
 
     st.error(
-        "The features saved with the model do not match "
-        "the expected six diabetes model features."
+        "The saved model features do not match the expected "
+        "diabetes model features. Please check your training file."
     )
 
     st.stop()
 
-
-# --------------------------------------------------
-# PATIENT INFORMATION FORM
-# --------------------------------------------------
+# ==================================================
+# GENDER SELECTION
+# Keep outside the form so the form updates immediately.
+# ==================================================
 
 st.subheader("Enter Patient Information")
 
+gender = st.selectbox(
+    "Select Gender",
+    ["Female", "Male"],
+    key="patient_gender"
+)
+
+st.divider()
+
+# ==================================================
+# PATIENT INPUT FORM
+# ==================================================
+
 with st.form("diabetes_prediction_form"):
-
-    gender = st.selectbox(
-        "Gender",
-        ["Female", "Male"]
-    )
-
-    st.divider()
 
     col1, col2 = st.columns(2)
 
@@ -193,8 +183,10 @@ with st.form("diabetes_prediction_form"):
         )
 
         st.caption(
-            "Dataset observed range: approximately 21–81 years."
+            "Accepted input range: 1–120 years"
         )
+
+        # Pregnancy field appears only for females
 
         if gender == "Female":
 
@@ -207,30 +199,24 @@ with st.form("diabetes_prediction_form"):
             )
 
             st.caption(
-                "Enter the total number of previous pregnancies. "
-                "Dataset observed range: 0–17."
+                "Accepted input range: 0–30 pregnancies"
             )
 
         else:
 
+            # No pregnancy input is displayed for males
             pregnancies = 0
-
-            st.info(
-                "Pregnancy information is not applicable. "
-                "The model input is set to 0."
-            )
 
         glucose = st.number_input(
             "Glucose Level (mg/dL)",
-            min_value=0.0,
+            min_value=1.0,
             max_value=600.0,
             value=110.0,
             step=1.0
         )
 
         st.caption(
-            "Dataset measurement: 2-hour glucose. "
-            "General reference: below 140 mg/dL."
+            "Accepted input range: 1–600 mg/dL"
         )
 
     # ----------------------------------------------
@@ -241,15 +227,16 @@ with st.form("diabetes_prediction_form"):
 
         blood_pressure = st.number_input(
             "Diastolic Blood Pressure (mmHg)",
-            min_value=0.0,
+            min_value=1.0,
             max_value=200.0,
             value=72.0,
             step=1.0
         )
 
         st.caption(
-            "Enter the lower number from a BP reading such as 120/80. "
-            "General reference: approximately 60–79 mmHg."
+            "Accepted input range: 1–200 mmHg. "
+            "Enter the lower reading from a BP measurement "
+            "such as 120/80."
         )
 
         insulin = st.number_input(
@@ -261,20 +248,19 @@ with st.form("diabetes_prediction_form"):
         )
 
         st.caption(
-            "Use the value from the patient's laboratory report. "
-            "Reference intervals depend on the test and laboratory."
+            "Accepted input range: 0–1000 µU/mL"
         )
 
         bmi = st.number_input(
             "BMI (kg/m²)",
-            min_value=0.0,
+            min_value=1.0,
             max_value=100.0,
             value=27.0,
             step=0.1
         )
 
         st.caption(
-            "General adult reference reading: 18.5–24.9 kg/m²."
+            "Accepted input range: 1–100 kg/m²"
         )
 
     st.divider()
@@ -285,15 +271,14 @@ with st.form("diabetes_prediction_form"):
     )
 
     st.caption(
-        "Collected for reference only. Family history is not used "
-        "in this model because the training dataset does not contain "
-        "a direct family-history feature."
+        "Collected for reference only. Family history is not "
+        "used in the current model prediction."
     )
 
     st.warning(
-        "Reference readings are general guidance, not diagnostic "
-        "thresholds. Follow the patient's laboratory report and "
-        "healthcare professional's advice."
+        "The displayed minimum and maximum values are input "
+        "limits for this application. They are not clinical "
+        "normal ranges. Use actual patient measurements."
     )
 
     predict_button = st.form_submit_button(
@@ -301,75 +286,64 @@ with st.form("diabetes_prediction_form"):
         use_container_width=True
     )
 
-
-# --------------------------------------------------
+# ==================================================
 # PREDICTION
-# --------------------------------------------------
+# ==================================================
 
 if predict_button:
+
+    # The Pima training dataset contains female participants only.
+    # Therefore, male predictions are not supported by this model.
 
     if gender == "Male":
 
         st.error(
-            "Prediction is unavailable for male candidates. "
-            "The current model was trained using a dataset "
+            "Prediction is currently unavailable for male patients. "
+            "The existing model was trained using a dataset "
             "containing female participants only. A suitable "
-            "dataset and a separately validated model are needed "
-            "before assessing male candidates."
-        )
-
-    elif (
-        age <= 0
-        or glucose <= 0
-        or blood_pressure <= 0
-        or insulin < 0
-        or bmi <= 0
-    ):
-
-        st.error(
-            "Please enter valid positive readings for the "
-            "patient's measurements."
+            "dataset and a separately validated model are required "
+            "before making predictions for male patients."
         )
 
     else:
 
-        # Prepare patient input
-        patient_data = {
-            "Pregnancies": pregnancies,
-            "Glucose": glucose,
-            "BloodPressure": blood_pressure,
-            "Insulin": insulin,
-            "BMI": bmi,
-            "Age": age
-        }
-
-        input_df = pd.DataFrame(
-            [patient_data]
-        )
-
-        # Match training feature order
-        input_df = input_df[feature_names]
-
         try:
 
+            patient_data = {
+                "Pregnancies": pregnancies,
+                "Glucose": glucose,
+                "BloodPressure": blood_pressure,
+                "Insulin": insulin,
+                "BMI": bmi,
+                "Age": age
+            }
+
+            input_df = pd.DataFrame([patient_data])
+
+            # Match the exact feature order used during training
+            input_df = input_df[feature_names]
+
+            # Model prediction
             prediction = model.predict(input_df)[0]
 
-            # Get probability when supported
             probability = None
 
             if hasattr(model, "predict_proba"):
 
                 probabilities = model.predict_proba(input_df)[0]
-
                 classes = list(model.classes_)
 
                 if 1 in classes:
+
                     probability = float(
                         probabilities[classes.index(1)]
                     )
 
-            st.divider()
+            # --------------------------------------
+            # DISPLAY RESULTS
+            # --------------------------------------
 
+            st.divider()
             st.subheader("Prediction Result")
 
             if int(prediction) == 1:
@@ -397,19 +371,21 @@ if predict_button:
                 )
 
             st.caption(
-                "The model output is an estimate based on its "
-                "training data. It is not a confirmed diagnosis "
-                "or a calibrated individual clinical risk."
+                "This probability is a model output, not a "
+                "clinically validated individual risk percentage."
             )
 
-            # Display submitted patient readings
-            with st.expander("View Entered Patient Information"):
+            # --------------------------------------
+            # PATIENT INFORMATION SUMMARY
+            # --------------------------------------
+
+            with st.expander("View Patient Information"):
 
                 result_data = {
                     "Parameter": [
                         "Gender",
                         "Age",
-                        "Pregnancies",
+                        "Number of Pregnancies",
                         "Glucose",
                         "Diastolic Blood Pressure",
                         "Insulin",
@@ -417,10 +393,10 @@ if predict_button:
                         "Family History"
                     ],
 
-                    "Value": [
+                    "Reading": [
                         gender,
                         f"{age} years",
-                        pregnancies,
+                        f"{pregnancies} pregnancies",
                         f"{glucose} mg/dL",
                         f"{blood_pressure} mmHg",
                         f"{insulin} µU/mL",
@@ -429,19 +405,15 @@ if predict_button:
                     ]
                 }
 
-                st.table(
-                    pd.DataFrame(result_data)
-                )
+                st.table(pd.DataFrame(result_data))
 
         except Exception as e:
 
-            st.error(
-                f"Prediction error: {e}"
-            )
+            st.error(f"Prediction error: {e}")
 
-# --------------------------------------------------
+# ==================================================
 # FOOTER
-# --------------------------------------------------
+# ==================================================
 
 st.divider()
 
@@ -451,6 +423,6 @@ st.caption(
 )
 
 st.caption(
-    "This application is not a substitute for laboratory "
-    "testing, medical evaluation, or professional diagnosis."
+    "This application is not a substitute for medical "
+    "consultation, laboratory testing, or professional diagnosis."
 )
