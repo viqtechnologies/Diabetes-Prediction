@@ -193,7 +193,7 @@ with st.form("diabetes_prediction_form"):
             pregnancies = st.number_input(
                 "Number of Pregnancies",
                 min_value=0,
-                max_value=30,
+                max_value=10,
                 value=0,
                 step=1
             )
