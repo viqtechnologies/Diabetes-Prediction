@@ -199,7 +199,7 @@ with st.form("diabetes_prediction_form"):
             )
 
             st.caption(
-                "Accepted input range: 0–30 pregnancies"
+                "Accepted input range: 0–10 pregnancies"
             )
 
         else:
